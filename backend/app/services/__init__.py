@@ -16,6 +16,7 @@ from app.services.review_report import ReviewReportService
 from app.services.fee_mgmt import FeeMgmtService
 from app.services.guarantee import GuaranteeService
 from app.services.channel_mgmt import ChannelMgmtService
+from app.services.channel_case import ChannelCaseService
 from app.services.product import ProductService
 from app.services.early_settle import EarlySettleService
 from app.services.overdue_penalty import OverduePenaltyService
@@ -38,6 +39,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "fee_mgmt": FeeMgmtService(),
     "guarantee": GuaranteeService(),
     "channel_mgmt": ChannelMgmtService(),
+    "channel_case": ChannelCaseService(),
     "product": ProductService(),
     "early_settle": EarlySettleService(),
     "overdue_penalty": OverduePenaltyService(),

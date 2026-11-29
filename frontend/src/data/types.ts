@@ -30,6 +30,20 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: Record<string, string | number | boolean | string[] | null> | null
+}
+
+export type TodoRow = EntryRow & {
+  可领取: boolean
+  可受理: boolean
+  待办提示: string
+}
+
+export type TodoBoardResult = {
+  items: TodoRow[]
+  total: number
+  handler: string
+  region: string
 }
 
 export type OverviewResult = {

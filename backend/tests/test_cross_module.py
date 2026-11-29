@@ -39,12 +39,17 @@ def _run_tests():
 
     risk_before = len(store.rows("risk_assess"))
     app_svc = service_for("application")
-    # application id=6 (王五, 待受理)
-    entry, msg = app_svc.run_action(6, "受理申请")
+    # application id=2 (贷款申请样例2, 待受理, 尚无关联风评)
+    entry, msg = app_svc.run_action(2, "受理申请")
     risk_after = len(store.rows("risk_assess"))
     check(entry is not None, f"Test1: 受理申请应成功 (msg={msg})")
     check(entry["status"] == "受理中", f"Test1: 状态应为受理中 (got {entry['status']})")
     check(risk_after == risk_before + 1, f"Test1: risk_assess 应新增1条 ({risk_before} -> {risk_after})")
+
+    # 幂等边界：app id=6 (王五) 已存在关联风评（risk#8），受理必须被拒且不新增风评
+    entry_dup, msg_dup = app_svc.run_action(6, "受理申请")
+    check(entry_dup is None, f"Test1b: 已有风评的申请重复受理应被拒 (msg={msg_dup})")
+    check(len(store.rows("risk_assess")) == risk_after, "Test1b: 重复受理不得创建第二份风险评估")
 
     # ---------- 2. RiskAssessService: 复核评估触发 Flow-02 ----------
     print("=== Test 2: RiskAssess 复核 -> Approval 创建 ===")

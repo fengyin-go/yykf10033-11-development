@@ -39,6 +39,12 @@ def flow_01_apply_to_risk_assess(application_id: int) -> dict[str, Any] | None:
     app = _get_store().find("application", application_id)
     if app is None:
         return None
+    # 幂等保护：同一张申请只允许一份风险评估，重复/并发受理不再创建第二份
+    marker = f"申请#{application_id}-"
+    for existing in _get_store().rows("risk_assess"):
+        linked = str(existing.get("关联申请", ""))
+        if linked == f"申请#{application_id}" or linked.startswith(marker):
+            return existing
     applicant = app.get("申请人", "")
     loan_amount = app.get("贷款金额", 0)
     rows = _get_store().rows("risk_assess")

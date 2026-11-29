@@ -29,3 +29,16 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 渠道案件场景下的操作上下文：经办、片区、转交目标片区等
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
+class ClaimPayload(BaseModel):
+    handler: str
+    region: str
+
+
+class TransferPayload(BaseModel):
+    target_region: str
+    operator: str | None = "审批主管"
+    remark: str | None = None

@@ -15,6 +15,21 @@
       </div>
     </header>
 
+    <div v-if="needsIdentity" class="identity-bar" data-testid="identity-bar">
+      <label class="filter-item">
+        <span>当前片区</span>
+        <select v-model="region" data-testid="identity-region">
+          <option value="东区">东区</option>
+          <option value="西区">西区</option>
+        </select>
+      </label>
+      <label class="filter-item">
+        <span>当前经办</span>
+        <input v-model="handler" data-testid="identity-handler" placeholder="经办姓名" />
+      </label>
+      <small class="page-desc">渠道案件受理按此身份校验区级归属，跨区提交会被拒绝。</small>
+    </div>
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -81,6 +96,33 @@
           <button class="btn" type="button" @click="showCreate = false">取消</button>
           <button class="btn primary" data-testid="submit-create" type="submit" :disabled="creating">
             {{ creating ? '提交中…' : '确认登记' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div v-if="showTransfer" class="modal-backdrop" data-testid="transfer-modal">
+      <form class="modal" @submit.prevent="submitTransfer">
+        <h3>渠道案件转交 · {{ transferRow?.渠道名称 }}</h3>
+        <p class="page-desc">当前归属片区：{{ transferRow?.所属片区 }}（转交后新申请进入目标片区待领取，已领取/已办结件历史归属保留）</p>
+        <label class="create-field">
+          <span>目标片区</span>
+          <select v-model="transferForm.target_region" data-testid="transfer-region">
+            <option v-for="item in regionOptions" :key="item" :value="item">{{ item }}</option>
+          </select>
+        </label>
+        <label class="create-field">
+          <span>转交主管</span>
+          <input v-model="transferForm.operator" data-testid="transfer-operator" required />
+        </label>
+        <label class="create-field">
+          <span>转交说明</span>
+          <input v-model="transferForm.remark" data-testid="transfer-remark" placeholder="选填" />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="showTransfer = false">取消</button>
+          <button class="btn primary" data-testid="submit-transfer" type="submit" :disabled="acting">
+            {{ acting ? '提交中…' : '确认转交' }}
           </button>
         </div>
       </form>
@@ -171,6 +213,20 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+
+// 渠道案件相关动作需要明确的片区与经办身份
+const needsIdentity = computed(
+  () => props.moduleKey === 'application' || props.moduleKey === 'channel_mgmt',
+)
+const region = ref('东区')
+const handler = ref('东区经办')
+const acting = ref(false)
+const showTransfer = ref(false)
+const transferRow = ref<EntryRow | null>(null)
+const transferForm = ref({ target_region: '西区', operator: '审批主管', remark: '' })
+const regionOptions = computed(() =>
+  String(transferRow.value?.所属片区 ?? '') === '西区' ? ['东区'] : ['西区'],
+)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -254,12 +310,48 @@ async function submitCreate() {
 
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  if (action === '案件转交') {
+    transferRow.value = row
+    transferForm.value = {
+      target_region: regionOptions.value[0] ?? '西区',
+      operator: '审批主管',
+      remark: '',
+    }
+    showTransfer.value = true
+    return
+  }
+  // 贷款申请受理携带当前身份，后端据此做区级归属校验
+  const context: Record<string, string> =
+    props.moduleKey === 'application' && action === '受理申请'
+      ? { handler: handler.value, region: region.value }
+      : {}
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(meta.key, Number(row.id), action, context)
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  }
+}
+
+async function submitTransfer() {
+  if (!transferRow.value) return
+  acting.value = true
+  errorMessage.value = ''
+  try {
+    const result = await applyAction(
+      meta.key,
+      Number(transferRow.value.id),
+      '案件转交',
+      { ...transferForm.value },
+    )
+    if (!result.ok) throw new Error(result.message)
+    showTransfer.value = false
+    await reload()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '转交失败'
+  } finally {
+    acting.value = false
   }
 }
 

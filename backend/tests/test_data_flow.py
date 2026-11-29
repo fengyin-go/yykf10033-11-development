@@ -39,14 +39,22 @@ def _run_tests():
     from app.services.data_flow import flow_01_apply_to_risk_assess
 
     print("\n=== Flow-01: application 受理 -> risk_assess 草稿 ===")
-    # 正常：application id=4 (张三, 受理中) 应创建 risk_assess
+    # 幂等边界：application id=4 (张三) 已存在关联风评，重复触发不产生第二份
+    existing_before = len(store.rows("risk_assess"))
+    existing = flow_01_apply_to_risk_assess(4)
+    existing_after = len(store.rows("risk_assess"))
+    check(existing is not None, "Flow01: 已存在风评应返回原记录")
+    check(existing_after == existing_before, "Flow01: 重复触发不得创建第二份风险评估")
+    check(existing["status"] == "已复核", f"Flow01: 应返回原有风评 (got {existing['status']})")
+
+    # 正常：application id=3 (受理中、尚无关联风评) 应新建 risk_assess
     risk_before = len(store.rows("risk_assess"))
-    result = flow_01_apply_to_risk_assess(4)
+    result = flow_01_apply_to_risk_assess(3)
     risk_after = len(store.rows("risk_assess"))
     check(result is not None, "Flow01: 应返回结果")
     check(risk_after == risk_before + 1, f"Flow01: risk_assess 应增加1条 (got {risk_after - risk_before})")
     check(result["status"] == "草稿", f"Flow01: 新记录状态应为草稿 (got {result['status']})")
-    check("张三" in result["关联申请"], f"Flow01: 关联申请应包含张三 (got {result['关联申请']})")
+    check("贷款申请样例3" in result["关联申请"], f"Flow01: 关联申请应包含申请人 (got {result['关联申请']})")
 
     # 边界：不存在的 application id
     store2 = _reload_store()
@@ -173,8 +181,8 @@ def _run_tests():
     from app.services.data_flow import run_flow_for_action
 
     print("\n=== Flow 聚合入口测试 ===")
-    # 匹配的 key
-    res1 = run_flow_for_action("application", 4, "受理中")
+    # 匹配的 key（app 3 无既有风评，触发后新建一份）
+    res1 = run_flow_for_action("application", 3, "受理中")
     check(len(res1) == 1, f"Flow agg: 应触发1条流 (got {len(res1)})")
 
     # 不匹配的 key

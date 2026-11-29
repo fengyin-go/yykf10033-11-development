@@ -63,7 +63,8 @@ npm run dev
 | 贷后检查 | `review_report` | 检查单 | 关联合同、检查类型、检查结论 |
 | 费用管理 | `fee_mgmt` | 费用单 | 关联合同、费用类型、费用金额 |
 | 担保管理 | `guarantee` | 担保单 | 关联申请、担保人、担保方式 |
-| 渠道管理 | `channel_mgmt` | 渠道单 | 渠道名称、合作类型、引流数量 |
+| 渠道管理 | `channel_mgmt` | 渠道单 | 渠道名称、渠道编号、所属片区 |
+| 渠道案件转交 | `channel_case` | 渠道案件 | 关联申请、当前片区、领取经办、历史归属 |
 | 产品配置 | `product` | 产品单 | 产品名称、利率区间、期限范围 |
 | 提前还款 | `early_settle` | 提前还款单 | 关联合同、剩余本金、申请日期 |
 | 罚息管理 | `overdue_penalty` | 罚息单 | 关联合同、逾期本金、罚息天数 |
@@ -78,3 +79,16 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载各模块的业务规则。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 渠道案件转交规则
+
+渠道管理登记合作渠道与所属片区，贷款申请带「渠道编号」登记时按渠道当前片区入待办。
+
+- `GET /api/application/todo/board?handler=&region=`：贷款申请待办，返回本区待领取队列与本人已领取事项。
+- `POST /api/application/{id}/claim`：渠道经办领取，领取时快照渠道归属与经办，同一张申请只能有一个可受理归属。
+- `POST /api/channel_mgmt/{id}/transfer`：主管把渠道在新旧片区间转交；未领取在途件随转，已领取/受理中/已办结件保留当时的渠道与经办，历史归属不重写。
+- `GET /api/channel_case/overview`：渠道案件视图，可按渠道、片区、经办、状态过滤，呈现新旧片区受理接续。
+- 受理动作（`POST /api/application/{id}/actions`，动作「受理申请」）须在 `context` 带 `handler`、`region`；
+  跨区域提交被拒，错误信息会提示仍能受理该申请的渠道经办。同一申请只允许一份风险评估，重复受理被拒。
+- 前端「渠道案件转交」页（`/channel_case`）串联待办领取、渠道转交、案件查询与渠道新申请登记。
+
